@@ -73,7 +73,7 @@ const embedModel = genAI.getGenerativeModel({
   model: "gemini-3.1-flash-lite-preview",
 });
 
-async function invokeGemini(prompt, retries = 2) {
+async function invokeGemini(prompt, retries = 4) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       console.log(`🔄 Attempt ${attempt + 1}/${retries + 1} calling Gemini...`);
@@ -81,19 +81,14 @@ async function invokeGemini(prompt, retries = 2) {
       return result.response.text();
     } catch (err) {
       console.error(`❌ Attempt ${attempt + 1} failed:`, err.message);
-      
-      // If it's a 503, wait before retrying
-      if (attempt < retries && err.status === 503) {
-        const waitTime = Math.min(1000 * Math.pow(2, attempt), 5000);
+      const is503 = err.status === 503 || err.message?.includes('503');
+      if (attempt < retries && is503) {
+        const waitTime = Math.min(2000 * Math.pow(2, attempt), 30000);
         console.log(`⏳ Waiting ${waitTime}ms before retry...`);
         await new Promise(resolve => setTimeout(resolve, waitTime));
         continue;
       }
-      
-      // If last attempt or not a 503, rethrow
-      if (attempt === retries) {
-        throw err;
-      }
+      if (attempt === retries) throw err;
     }
   }
 }

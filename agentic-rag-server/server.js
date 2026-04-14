@@ -39,6 +39,7 @@ app.post("/api/query", async (req, res) => {
       sessionId: result.sessionId || sessionId,
       answer: result.answer || "No response generated",
       followUp: result.followUp || "",
+      summary: result.summary || "",
     };
     
     res.json(response);
