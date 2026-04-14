@@ -5,8 +5,8 @@ This is a full-stack example of an **Agentic Retrieval-Augmented Generation (RAG
 
 - **Frontend:** React 19 + React Bootstrap (Vite)
 - **Backend:** Express.js (Node.js)
-- **LLM:** Google Gemini 2.0 Flash
-- **Embeddings:** Gemini `embedding-001`
+- **LLM:** Google Gemini 2.5 Flash
+- **Embeddings:** Gemini `embedding-004`
 - **Semantic Retrieval:** Cosine similarity
 - **RAG Type:** Agentic (multi-step reasoning + follow-up)
 - **User Experience:** Chat-style, multi-turn UI with Markdown support
@@ -98,7 +98,7 @@ flowchart TD
     B --> C[Cosine similarity search across sentence embeddings]
     C --> D[Top-ranked facts selected]
     D --> E[Inject facts into context prompt]
-    E --> F[Gemini 2.0 Flash generates response]
+    E --> F[Gemini 2.5 Flash generates response]
     F --> G[Frontend renders response with Markdown]
     G --> H{Does response suggest follow-up}
 

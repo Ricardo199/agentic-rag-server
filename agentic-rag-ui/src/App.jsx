@@ -6,9 +6,9 @@ function App() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState([]);
+  const [sessionId] = useState(() => `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
 
   const bottomRef = useRef(null);
-  const followUpQuery = "Can you provide a step-by-step practical example?";
 
   useEffect(() => {
     if (bottomRef.current) {
@@ -18,54 +18,50 @@ function App() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!query.trim()) return;
+    
     setLoading(true);
 
     try {
-      const res = await fetch('http://localhost:5000/agentic-rag', {
+      const res = await fetch('http://localhost:5000/api/query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({ question: query, sessionId }),
       });
 
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      
       const data = await res.json();
-
-      const followUpTriggers = [
-        "example", "walkthrough", "demonstration", "step-by-step",
-        "scenario", "can be clarified", "want to see how", "let me show", "illustrate"
-      ];
-
-      const shouldOfferFollowUp = followUpTriggers.some(kw =>
-        data.initialResponse.toLowerCase().includes(kw)
-      );
 
       const newTurn = {
         userQuery: query,
-        facts: data.facts,
-        response: data.initialResponse,
-        showFollowUpButton: shouldOfferFollowUp,
-        followUpFacts: [],
-        followUpResponse: ''
+        response: data.answer,
+        summary: data.summary,
+        followUp: data.followUp,
       };
 
       setHistory(prev => [...prev, newTurn]);
       setQuery('');
     } catch (err) {
-      console.error(err);
+      console.error('Error:', err);
+      alert('Failed to get response. Check console for details.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleFollowUp = async (index) => {
+  const handleFollowUp = async (index, followUpQuestion) => {
     setLoading(true);
 
     try {
-      const res = await fetch('http://localhost:5000/agentic-rag/followup', {
+      const res = await fetch('http://localhost:5000/api/query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ followUpQuery }),
+        body: JSON.stringify({ question: followUpQuestion, sessionId }),
       });
 
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      
       const data = await res.json();
 
       setHistory(prev =>
@@ -73,15 +69,16 @@ function App() {
           i === index
             ? {
                 ...turn,
-                followUpFacts: data.facts,
-                followUpResponse: data.followUpResponse,
-                showFollowUpButton: false,
+                followUpResponse: data.answer,
+                followUpSummary: data.summary,
+                followUpQuestions: data.followUp,
               }
             : turn
         )
       );
     } catch (err) {
-      console.error(err);
+      console.error('Error:', err);
+      alert('Failed to get follow-up response.');
     } finally {
       setLoading(false);
     }
@@ -114,59 +111,56 @@ function App() {
         <Row className="mb-4" key={index}>
           <Col md={{ span: 8, offset: 2 }}>
             <Card className="mb-2">
-              <Card.Header>User</Card.Header>
+              <Card.Header>You</Card.Header>
               <Card.Body><p>{turn.userQuery}</p></Card.Body>
             </Card>
 
             <Card className="mb-2">
-              <Card.Header>Top Retrieved Facts</Card.Header>
-              <Card.Body>
-                <ul className="mb-0">
-                  {turn.facts.map((fact, idx) => (
-                    <li key={idx}>{fact}</li>
-                  ))}
-                </ul>
-              </Card.Body>
-            </Card>
-
-            <Card className="mb-2">
-              <Card.Header>Gemini Response</Card.Header>
+              <Card.Header>Assistant</Card.Header>
               <Card.Body>
                 <ReactMarkdown>{turn.response}</ReactMarkdown>
               </Card.Body>
             </Card>
 
-            {turn.showFollowUpButton && (
-              <div className="text-center mb-2">
-                <Button
-                  variant="outline-secondary"
-                  onClick={() => handleFollowUp(index)}
-                  disabled={loading}
-                >
-                  {loading ? 'Loading...' : `Ask Follow-Up: ${followUpQuery}`}
-                </Button>
-              </div>
+            {turn.summary?.trim() && (
+              <Card className="mb-2">
+                <Card.Header>Summary</Card.Header>
+                <Card.Body>
+                  <em>{turn.summary}</em>
+                </Card.Body>
+              </Card>
             )}
 
-            {turn.followUpResponse && (
+            {turn.followUp && (
               <>
                 <Card className="mb-2">
-                  <Card.Header>Follow-Up Retrieved Facts</Card.Header>
+                  <Card.Header>Suggested Follow-up Questions</Card.Header>
                   <Card.Body>
-                    <ul className="mb-0">
-                      {turn.followUpFacts.map((fact, idx) => (
-                        <li key={idx}>{fact}</li>
+                    <div style={{ whiteSpace: 'pre-wrap' }}>
+                      {turn.followUp.split('\n').filter(q => q.trim()).map((question, idx) => (
+                        <Button
+                          key={idx}
+                          variant="light"
+                          className="mb-2 d-block w-100"
+                          onClick={() => handleFollowUp(index, question.trim())}
+                          disabled={loading}
+                        >
+                          {question.trim()}
+                        </Button>
                       ))}
-                    </ul>
-                  </Card.Body>
-                </Card>
-                <Card>
-                  <Card.Header>Follow-Up Response</Card.Header>
-                  <Card.Body>
-                    <ReactMarkdown>{turn.followUpResponse}</ReactMarkdown>
+                    </div>
                   </Card.Body>
                 </Card>
               </>
+            )}
+
+            {turn.followUpResponse && (
+              <Card>
+                <Card.Header>Follow-Up Response</Card.Header>
+                <Card.Body>
+                  <ReactMarkdown>{turn.followUpResponse}</ReactMarkdown>
+                </Card.Body>
+              </Card>
             )}
           </Col>
         </Row>
